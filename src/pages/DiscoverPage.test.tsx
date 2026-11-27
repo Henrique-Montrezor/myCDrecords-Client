@@ -7,6 +7,7 @@ import * as api from '../services/api'
 import DiscoverPage from './DiscoverPage'
 import AppShell from '../components/AppShell'
 import SearchPage from './SearchPage'
+import type { DiscoveryPage } from '../types/api'
 
 vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/api')>()),
@@ -21,8 +22,8 @@ vi.mock('../contexts/SessionContext', () => ({
   useSession: () => ({ user: { id: 1, username: 'ana' } }),
 }))
 
-const result = {
-  albums: [{ id: 'mbid', title: 'Disco de teste', artist: 'Banda de teste', year: '2025', cover: '', link: '/albums/mbid' }],
+const result: DiscoveryPage = {
+  albums: [{ id: 'mbid', title: 'Disco de teste', artist: 'Banda de teste', year: '2025', cover: '', link: '/albums/mbid', source: 'musicbrainz', externalUrl: null }],
   source: 'musicbrainz' as const, updatedAt: '2026-10-29T12:00:00Z', total: 25, nextOffset: 12,
 }
 

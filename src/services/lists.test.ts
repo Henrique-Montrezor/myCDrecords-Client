@@ -9,9 +9,10 @@ const fixture = { id: 2, user_id: 3, item_count: 1000, is_public: 1, is_saved: 0
 it('uses the shared client, preserves filters and normalizes booleans and permitted cover provenance', async () => {
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
     items: [{ ...fixture, previews: [
-      { album_id: mbid, album_title: 'Disco', album_image: cover },
+      { album_id: mbid, album_title: 'Disco', album_image: cover, album_source: 'musicbrainz' },
       { album_id: 'spotify-id', album_title: 'Outro', album_image: 'https://i.scdn.co/image/test' },
       { album_id: mbid, album_title: 'Desconhecido', album_image: 'https://unknown.example/cover.jpg' },
+      { album_id: mbid, album_title: 'Legado sem origem', album_image: cover },
     ] }], mode: 'popular', page: 2, total: 21, totalPages: 2, pageSize: 20,
   }), { headers: { 'content-type': 'application/json' } }))
   vi.stubGlobal('fetch', fetch)
@@ -22,7 +23,7 @@ it('uses the shared client, preserves filters and normalizes booleans and permit
   expect(Object.fromEntries(url.searchParams)).toEqual({ scope: 'friends', q: 'gótico', page: '2', sort: 'popular' })
   expect(fetch.mock.calls[0][1]).toMatchObject({ signal, credentials: 'include' })
   expect(result.items[0]).toMatchObject({ item_count: 1000, is_public: true, is_saved: false, previews: [
-    { album_image: cover }, { album_image: null }, { album_image: null },
+    { album_image: cover }, { album_image: null }, { album_image: null }, { album_image: null },
   ] })
 })
 

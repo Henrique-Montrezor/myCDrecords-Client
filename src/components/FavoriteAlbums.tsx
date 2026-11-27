@@ -6,11 +6,13 @@ import { getFavorites } from '../services/api'
 import type { ApiFavorite } from '../types/api'
 import ErrorBox from './ErrorBox'
 import FavoritesDialog, { FAVORITE_SLOTS } from './FavoritesDialog'
+import AlbumAttribution from './AlbumAttribution'
 
 function FavoriteCover({ favorite }: { favorite: ApiFavorite }) {
   const [failed, setFailed] = useState(false)
   const title = favorite.album_title ?? 'Álbum'
-  return <Link className="favorite" to={`/albums/${encodeURIComponent(favorite.album_id)}`} aria-label={`${title}${favorite.album_artist ? `, de ${favorite.album_artist}` : ''}`}>
+  return <div data-album-source={favorite.album_source ?? 'unknown'}>
+  <Link className="favorite" to={`/albums/${encodeURIComponent(favorite.album_id)}`} aria-label={`${title}${favorite.album_artist ? `, de ${favorite.album_artist}` : ''}`}>
     <span className="favorite-cover">
       {favorite.album_image && !failed
         ? <img src={favorite.album_image} alt="" loading="lazy" onError={() => setFailed(true)} />
@@ -18,6 +20,8 @@ function FavoriteCover({ favorite }: { favorite: ApiFavorite }) {
     </span>
     <span className="favorite-caption"><strong>{title}</strong><span>{favorite.album_artist}</span></span>
   </Link>
+  <AlbumAttribution source={favorite.album_source} externalUrl={favorite.album_external_url} />
+  </div>
 }
 
 export default function FavoriteAlbums({ userId, username, isSelf }: { userId: number; username: string; isSelf: boolean }) {

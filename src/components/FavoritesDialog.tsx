@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Disc3, Plus, X } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { isAbortError, saveFavorites, searchAlbums, type FavoriteInput } from '../services/api'
 import type { Album, ApiFavorite } from '../types/api'
+import AlbumAttribution from './AlbumAttribution'
 
 export const FAVORITE_SLOTS = 4
 const SLOT_NUMBERS = [1, 2, 3, 4]
@@ -15,7 +16,7 @@ function Thumb({ src }: { src?: string | null }) {
 
 export default function FavoritesDialog({ current, onClose, onSaved }: { current: ApiFavorite[]; onClose: () => void; onSaved: (saved: ApiFavorite[]) => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const [picked, setPicked] = useState<FavoriteInput[]>(() => current.map((item) => ({ albumId: item.album_id, albumTitle: item.album_title ?? 'Álbum', albumImage: item.album_image ?? undefined, albumArtist: item.album_artist ?? '' })))
+  const [picked, setPicked] = useState<FavoriteInput[]>(() => current.map((item) => ({ albumId: item.album_id, albumTitle: item.album_title ?? 'Álbum', albumImage: item.album_image ?? undefined, albumArtist: item.album_artist ?? '', album_source: item.album_source ?? null, album_external_url: item.album_external_url ?? null })))
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState<SearchState>({ status: 'idle' })
   const [saving, setSaving] = useState(false)
@@ -42,7 +43,7 @@ export default function FavoritesDialog({ current, onClose, onSaved }: { current
   function add(album: Album) {
     setPicked((items) => items.length >= FAVORITE_SLOTS || items.some((item) => item.albumId === album.id)
       ? items
-      : [...items, { albumId: album.id, albumTitle: album.title, albumImage: album.cover || undefined, albumArtist: album.artist }])
+      : [...items, { albumId: album.id, albumTitle: album.title, albumImage: album.cover || undefined, albumArtist: album.artist, album_source: album.source ?? null, album_external_url: album.externalUrl ?? null }])
   }
 
   function move(index: number, delta: -1 | 1) {
@@ -80,7 +81,7 @@ export default function FavoritesDialog({ current, onClose, onSaved }: { current
         {SLOT_NUMBERS.map((slot, index) => {
           const item = picked[index]
           if (!item) return <li key={`slot-${slot}`} className="favorites-picked-empty">Espaço {slot} livre</li>
-          return <li key={item.albumId}>
+          return <li key={item.albumId} data-album-source={item.album_source ?? 'unknown'}>
             <Thumb src={item.albumImage} />
             <div><strong>{item.albumTitle}</strong><span>{item.albumArtist}</span></div>
             <div className="favorites-picked-actions">
@@ -88,6 +89,7 @@ export default function FavoritesDialog({ current, onClose, onSaved }: { current
               <button type="button" className="icon-button" onClick={() => move(index, 1)} disabled={index === picked.length - 1} aria-label={`Mover ${item.albumTitle} para baixo`}><ArrowDown size={16} /></button>
               <button type="button" className="icon-button" onClick={() => setPicked((items) => items.filter((entry) => entry.albumId !== item.albumId))} aria-label={`Remover ${item.albumTitle}`}><X size={16} /></button>
             </div>
+            <AlbumAttribution source={item.album_source} externalUrl={item.album_external_url} />
           </li>
         })}
       </ol>
@@ -104,10 +106,11 @@ export default function FavoritesDialog({ current, onClose, onSaved }: { current
         {!full && search.status === 'ready' && search.albums.length > 0 && <ul className="favorites-results">
           {search.albums.map((album) => {
             const added = picked.some((item) => item.albumId === album.id)
-            return <li key={album.id}>
+            return <li key={album.id} data-album-source={album.source ?? 'unknown'}>
               <Thumb src={album.cover} />
               <div><strong>{album.title}</strong><span>{album.artist}{album.year !== '—' && ` · ${album.year}`}</span></div>
               <button type="button" className="secondary-button" onClick={() => add(album)} disabled={added} aria-label={`${added ? 'Já adicionado' : 'Adicionar'}: ${album.title}`}>{added ? 'Adicionado' : <><Plus size={14} /> Adicionar</>}</button>
+              <AlbumAttribution source={album.source} externalUrl={album.externalUrl} />
             </li>
           })}
         </ul>}

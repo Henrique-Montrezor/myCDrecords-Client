@@ -1,5 +1,59 @@
-import { describe, expect, it } from 'vitest'
-import { normalizeArtist, normalizeArtistDetails, normalizeRecommendation, normalizeReleaseGroup, normalizeTrack } from './api'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { addAlbumToList, getFavorites, normalizeArtist, normalizeArtistDetails, normalizeRecommendation, normalizeReleaseGroup, normalizeTrack, postReview, saveFavorites, searchAlbums } from './api'
+import type { AlbumDetails } from '../types/api'
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('album provenance', () => {
+  const id = 'AAAAAAAAAAAAAAAAAAAAAA'
+  const externalUrl = `https://open.spotify.com/album/${id}`
+  const album: AlbumDetails = { id, source: 'spotify', externalUrl, title: 'Disco de teste', artists: [{ name: 'Artista fictício' }], releaseDate: null, type: 'album', coverUrl: null, genres: [], totalTracks: 0, tracks: [] }
+
+  it('preserves the provider of catalog results and their external link', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      spotify: [{ id, name: album.title, externalUrl, artists: [{ name: 'Artista fictício' }] }],
+      musicbrainz: [],
+    }), { headers: { 'Content-Type': 'application/json' } })))
+    const [result] = await searchAlbums('teste')
+    expect(result).toMatchObject({ id, source: 'spotify', externalUrl })
+  })
+
+  it('includes confirmed provenance in review, list and favorite writes', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(() => Promise.resolve(new Response('[]', { headers: { 'Content-Type': 'application/json' } })))
+    vi.stubGlobal('fetch', fetch)
+    await postReview(album, { rating: 4, text: 'Comentário de teste.' })
+    await addAlbumToList(7, album)
+    await saveFavorites([{ albumId: id, albumTitle: album.title, albumArtist: 'Artista fictício', album_source: 'spotify', album_external_url: externalUrl }])
+    for (const [, init] of fetch.mock.calls) {
+      const body = JSON.parse(String(init?.body))
+      expect(body.albums?.[0] ?? body).toMatchObject({ album_source: 'spotify', album_external_url: externalUrl })
+    }
+  })
+
+  it('rejects contradictory catalog provenance rather than relabeling it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      musicbrainz: [{ id, source: 'spotify', name: 'Disco fictício' }],
+    }), { headers: { 'Content-Type': 'application/json' } })))
+    await expect(searchAlbums('teste')).rejects.toMatchObject({ code: 'INVALID_ALBUM_PROVENANCE' })
+  })
+
+  it.each([id, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'])('does not infer legacy provenance from ID %s', async (albumId) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify([{
+      position: 1, album_id: albumId, album_title: 'Metadado legado de teste',
+      album_artist: 'Artista fictício', album_image: 'https://example.invalid/legacy.jpg',
+    }]), { headers: { 'Content-Type': 'application/json' } })))
+    expect(await getFavorites(1)).toEqual([{
+      position: 1, album_id: albumId, album_title: null, album_artist: null, album_image: null,
+      album_source: null, album_external_url: null,
+    }])
+  })
+
+  it('keeps confirmed Spotify metadata and link when reading stored favorites', async () => {
+    const favorite = { position: 1, album_id: id, album_title: album.title, album_artist: 'Artista fictício', album_image: null, album_source: 'spotify', album_external_url: externalUrl }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify([favorite]), { headers: { 'Content-Type': 'application/json' } })))
+    expect(await getFavorites(1)).toEqual([favorite])
+  })
+})
 
 describe('normalizeArtist', () => {
   it('maps MusicBrainz fields to pt-BR labels and a year range', () => {
@@ -39,7 +93,7 @@ describe('normalizeArtistDetails', () => {
 })
 
 describe('normalizeTrack', () => {
-  it('prefers the album release for the link and the Spotify image', () => {
+  it('keeps MusicBrainz identity without fuzzy Spotify artwork enrichment', () => {
     const track = normalizeTrack({
       musicbrainz: {
         id: 'rec1',
@@ -53,7 +107,7 @@ describe('normalizeTrack', () => {
       },
       spotify: { id: 'sp1', name: 'Come As You Are', album: 'Nevermind', image: 'https://img/nevermind.jpg', artists: ['Nirvana'] },
     }, 0)
-    expect(track).toEqual({ id: 'rec1', title: 'Come As You Are', artist: 'Nirvana', durationMs: 219000, albumTitle: 'Nevermind', albumId: 'rg-album', imageUrl: 'https://img/nevermind.jpg' })
+    expect(track).toEqual({ id: 'rec1', title: 'Come As You Are', artist: 'Nirvana', durationMs: 219000, albumTitle: 'Nevermind', albumId: 'rg-album', imageUrl: null })
   })
 
   it('survives a result without Spotify or releases', () => {
@@ -65,7 +119,7 @@ describe('normalizeTrack', () => {
 describe('normalizeRecommendation', () => {
   it('builds a card with an encoded album link', () => {
     const album = normalizeRecommendation({ album_id: 'id with space', album_title: 'Title', album_artist: 'Artist', album_image: null })
-    expect(album).toEqual({ id: 'id with space', title: 'Title', artist: 'Artist', year: '', cover: '', link: '/albums/id%20with%20space', reasons: [] })
+    expect(album).toEqual({ id: 'id with space', title: 'Title', artist: 'Artist', year: '', cover: '', link: '/albums/id%20with%20space', source: 'musicbrainz', externalUrl: 'https://musicbrainz.org/release-group/id%20with%20space', reasons: [] })
   })
 
   it('keeps only well-formed reasons and the release year', () => {

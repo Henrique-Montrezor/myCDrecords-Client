@@ -2,6 +2,7 @@ import { ArrowLeft, Disc3, ExternalLink, RotateCw, Share2, Star } from 'lucide-r
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AddToListButton from './components/AddToListButton'
+import AlbumAttribution from './components/AlbumAttribution'
 import ReviewSection, { type CommunityState } from './components/ReviewSection'
 import { formatDuration } from './lib/format'
 import { ApiError, getAlbumById, getAlbumRatingSummary, getAlbumReviews, getMyAlbumReview, isAbortError } from './services/api'
@@ -38,11 +39,11 @@ function BackButton() {
 }
 
 // Mounted with `key={src}` so a new cover resets the failed state.
-function Cover({ src, title }: { src: string | null; title: string }) {
+function Cover({ src, title, source }: { src: string | null; title: string; source: AlbumDetails['source'] }) {
   const [failed, setFailed] = useState(false)
 
   return <div className="album-cover-stage">
-    <span className="album-vinyl" aria-hidden="true" />
+    {source !== 'spotify' && <span className="album-vinyl" aria-hidden="true" />}
     {src && !failed
       ? <img className="album-detail-cover" src={src} alt={`Capa de ${title}`} onError={() => setFailed(true)} />
       : <div className="album-detail-cover album-detail-cover--empty" role="img" aria-label={`Capa indisponível para ${title}`}><Disc3 size={56} /></div>}
@@ -174,9 +175,9 @@ export default function AlbumPage({ albumId }: { albumId: string }) {
 
   return <div className="album-page-shell">
     <div className="album-page-topbar"><BackButton /></div>
-    <main className="album-detail">
+    <main className="album-detail" data-album-source={details.album.source}>
       <section className="album-hero">
-        <Cover key={details.album.coverUrl ?? ''} src={details.album.coverUrl} title={title} />
+        <Cover key={details.album.coverUrl ?? ''} src={details.album.coverUrl} title={title} source={details.album.source} />
         <div className="album-detail-copy">
           <p className="eyebrow">PÁGINA DO ÁLBUM</p>
           <h1>{title}</h1>
@@ -194,7 +195,9 @@ export default function AlbumPage({ albumId }: { albumId: string }) {
               : <span>{community.status === 'loading' ? 'Carregando avaliações...' : community.status === 'error' ? 'Avaliações indisponíveis no momento' : 'Sem avaliações ainda'}</span>}
           </div>
           <div className="album-detail-buttons">
-            {details.album.externalUrl && <a className="primary-button" href={details.album.externalUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> {details.album.source === 'spotify' ? 'Ouvir no Spotify' : 'Ver no MusicBrainz'}<span className="sr-only"> (abre em nova aba)</span></a>}
+            {details.album.source === 'spotify'
+              ? <AlbumAttribution source="spotify" externalUrl={details.album.externalUrl} />
+              : details.album.externalUrl && <a className="primary-button" href={details.album.externalUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> Ver no MusicBrainz<span className="sr-only"> (abre em nova aba)</span></a>}
             <AddToListButton album={details.album} />
             <button type="button" className="secondary-button" onClick={share}><Share2 size={16} /> Compartilhar</button>
           </div>

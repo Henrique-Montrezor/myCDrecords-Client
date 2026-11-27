@@ -6,6 +6,7 @@ import { getUserActivity, isAbortError } from '../services/api'
 import type { ApiActivity } from '../types/api'
 import ErrorBox from './ErrorBox'
 import Stars from './Stars'
+import AlbumAttribution from './AlbumAttribution'
 
 const PAGE_SIZE = 10
 
@@ -13,7 +14,7 @@ function ActivityItem({ item, username, isSelf }: { item: ApiActivity; username:
   const albumPath = `/albums/${encodeURIComponent(String(item.album_id))}`
   const title = item.album_title ?? 'Álbum'
   const subject = isSelf ? 'Você' : username
-  return <li className="activity-entry">
+  return <li className="activity-entry" data-album-source={item.album_source ?? 'unknown'}>
     <Link className="profile-review-cover" to={albumPath} aria-label={`Abrir ${title}`}>
       {item.album_image ? <img src={item.album_image} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true }} /> : <span />}
     </Link>
@@ -25,6 +26,7 @@ function ActivityItem({ item, username, isSelf }: { item: ApiActivity; username:
       </p>
       {item.album_artist && <p className="profile-review-meta">{item.album_artist}{item.type === 'like' && <Stars rating={item.rating} />}</p>}
       {item.text && <p className="profile-review-text">{item.text}</p>}
+      <AlbumAttribution source={item.album_source} externalUrl={item.album_external_url} />
       <time className="time" dateTime={item.created_at}>{formatRelativeTime(item.created_at)}</time>
     </div>
   </li>

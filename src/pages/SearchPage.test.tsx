@@ -13,13 +13,27 @@ vi.mock('../services/api', async (importOriginal) => ({
 
 const albums = (from: number, count: number): Album[] => Array.from({ length: count }, (_, index) => {
   const id = `a${from + index}`
-  return { id, title: `Disco ${from + index}`, artist: 'Banda', year: '2020', cover: '', link: `/albums/${id}` }
+  return { id, title: `Disco ${from + index}`, artist: 'Banda', year: '2020', cover: '', link: `/albums/${id}`, source: 'musicbrainz', externalUrl: `https://musicbrainz.org/release-group/${id}` }
 })
 
 beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
 
 describe('SearchPage album pagination', () => {
+  it('replaces Spotify pages instead of accumulating more than twenty albums', async () => {
+    const spotifyAlbums = (from: number) => albums(from, api.ALBUM_SEARCH_PAGE_SIZE).map((album, index) => {
+      const id = String(from + index).padStart(22, 'A')
+      return { ...album, id, source: 'spotify' as const, externalUrl: `https://open.spotify.com/album/${id}` }
+    })
+    vi.mocked(api.searchAlbums).mockResolvedValueOnce(spotifyAlbums(0)).mockResolvedValueOnce(spotifyAlbums(12))
+    render(<MemoryRouter initialEntries={['/search?q=teste']}><SearchPage /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Próximos álbuns' }))
+    expect(await screen.findByRole('heading', { name: 'Disco 12' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Disco 0' })).toBeNull()
+    expect(screen.getAllByRole('link', { name: /Abrir álbum no Spotify/ })).toHaveLength(api.ALBUM_SEARCH_PAGE_SIZE)
+    expect(screen.getByRole('link', { name: /Continuar busca no Spotify/ }).getAttribute('href')).toBe('https://open.spotify.com/search/teste')
+  })
+
   it('loads the next page with an offset and hides the button at the end', async () => {
     vi.mocked(api.searchAlbums)
       .mockResolvedValueOnce(albums(0, api.ALBUM_SEARCH_PAGE_SIZE))

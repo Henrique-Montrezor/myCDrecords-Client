@@ -13,6 +13,7 @@ import SaveListButton from '../components/SaveListButton'
 import ListImage from '../components/ListImage'
 import ListImageEditor from '../components/ListImageEditor'
 import ListOrderControls from '../components/ListOrderControls'
+import AlbumAttribution from '../components/AlbumAttribution'
 
 function ListItem({ item, canRemove, onRemove, position, total, organizing, busy, onMove }: {
   item: ApiListItem; canRemove: boolean; onRemove: () => void; position: number; total: number
@@ -20,7 +21,7 @@ function ListItem({ item, canRemove, onRemove, position, total, organizing, busy
 }) {
   const [coverFailed, setCoverFailed] = useState(false)
   const title = item.album_title ?? 'Álbum'
-  return <li className="list-item" data-list-item-id={item.id}>
+  return <li className="list-item" data-list-item-id={item.id} data-album-source={item.album_source ?? 'unknown'}>
     <span className="list-item-position"><span className="sr-only">Posição </span>{position.toLocaleString('pt-BR').padStart(2, '0')}</span>
     <Link className="album-card" to={`/albums/${encodeURIComponent(item.album_id)}`}>
       <div className="album-cover-wrap">
@@ -30,6 +31,7 @@ function ListItem({ item, canRemove, onRemove, position, total, organizing, busy
       </div>
       <div className="album-info"><h3>{title}</h3><p>{item.album_artist ?? ''}</p></div>
     </Link>
+    <AlbumAttribution source={item.album_source} externalUrl={item.album_external_url} />
     {canRemove && <button type="button" className="icon-button list-item-remove" onClick={onRemove} aria-label={`Remover ${title} da lista`}><X size={15} /></button>}
     {organizing && <ListOrderControls title={title} position={position} total={total} busy={busy} onMove={onMove} />}
   </li>

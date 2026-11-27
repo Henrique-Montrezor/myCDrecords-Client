@@ -8,6 +8,7 @@ import type { ApiFeedItem, FeedScope } from '../types/api'
 import Avatar from './Avatar'
 import ErrorBox from './ErrorBox'
 import Stars from './Stars'
+import AlbumAttribution from './AlbumAttribution'
 
 const PAGE_SIZE = 10
 
@@ -34,7 +35,7 @@ function FeedEntry({ item, selfId }: { item: ApiFeedItem; selfId: number | undef
   const author = <Link className="feed-name" to={profilePath}>{item.username}</Link>
   const time = <time className="time" dateTime={item.created_at}>{formatRelativeTime(item.created_at)}</time>
 
-  return <li className="feed-entry">
+  return <li className="feed-entry" data-album-source={item.type === 'review' ? item.album_source ?? 'unknown' : undefined}>
     <Link to={profilePath} tabIndex={-1} aria-hidden="true"><Avatar url={item.avatar_url} name={item.username} size={38} /></Link>
     <div className="feed-main">
       {item.type === 'review' && <>
@@ -45,6 +46,7 @@ function FeedEntry({ item, selfId }: { item: ApiFeedItem; selfId: number | undef
             <h3><Link to={`/albums/${encodeURIComponent(item.album_id)}`}>{item.album_title ?? 'Álbum'}</Link></h3>
             <p className="feed-meta">{item.album_artist}<Stars rating={item.rating} /></p>
             {item.text && <p className="feed-text">{item.text}</p>}
+            <AlbumAttribution source={item.album_source} externalUrl={item.album_external_url} />
           </div>
         </div>
       </>}

@@ -80,7 +80,16 @@ export type AlbumCredit = {
   artist?: { name?: string }
 }
 
+export type AlbumSource = 'spotify' | 'musicbrainz'
+
+export type StoredAlbumProvenance = {
+  album_source?: AlbumSource | null
+  album_external_url?: string | null
+}
+
 export type ApiAlbum = {
+  source?: AlbumSource
+  externalUrl?: string | null
   id?: string
   title?: string
   name?: string
@@ -127,6 +136,8 @@ export type DiscoverySelectionData = Omit<ApiDiscoverySelection, 'items'> & {
 
 // Normalized card data shared by search, trending, artist discography and recommendations.
 export type Album = {
+  source?: AlbumSource | null
+  externalUrl?: string | null
   id: string
   title: string
   artist: string
@@ -178,7 +189,7 @@ export type ArtistDetails = ArtistSummary & {
   releases: ArtistRelease[]
 }
 
-// Raw item from /api/tracks/search (MusicBrainz recording + optional Spotify match).
+// Spotify fields may occur in legacy responses and are not used for enrichment.
 export type ApiTrackResult = {
   musicbrainz?: {
     id?: string
@@ -254,7 +265,7 @@ export type ApiUserSummary = {
   avatar_url?: string | null
 }
 
-export type ApiFavorite = {
+export type ApiFavorite = StoredAlbumProvenance & {
   position: number
   album_id: string
   album_title: string | null
@@ -262,7 +273,7 @@ export type ApiFavorite = {
   album_artist: string | null
 }
 
-export type ApiActivity = {
+export type ApiActivity = StoredAlbumProvenance & {
   type: 'review' | 'like'
   review_id: number
   album_id: string
@@ -275,14 +286,14 @@ export type ApiActivity = {
   created_at: string
 }
 
-export type ApiReview = {
+export type ApiReview = StoredAlbumProvenance & {
   id: number
   user_id: number
   username?: string
   album_id: string | number
-  album_title?: string
-  album_image?: string
-  album_artist?: string
+  album_title?: string | null
+  album_image?: string | null
+  album_artist?: string | null
   rating: number
   text?: string
   created_at: string
@@ -311,7 +322,7 @@ type FeedBase = {
 }
 
 export type ApiFeedItem =
-  | (FeedBase & {
+  | (FeedBase & StoredAlbumProvenance & {
       type: 'review'
       album_id: string
       album_title: string | null
@@ -420,7 +431,7 @@ export type ApiList = {
   username?: string
   is_saved?: boolean
   save_count?: number
-  previews?: Array<{ album_id: string; album_title: string | null; album_image: string | null }>
+  previews?: Array<StoredAlbumProvenance & { album_id: string; album_title: string | null; album_image: string | null }>
   has_thumbnail?: boolean
   has_banner?: boolean
   image_revision?: number
@@ -437,7 +448,7 @@ export type ListDiscoveryPage = {
   mode: 'popular' | 'recent'
 }
 
-export type ApiListItem = {
+export type ApiListItem = StoredAlbumProvenance & {
   id: number
   list_id: number
   album_id: string

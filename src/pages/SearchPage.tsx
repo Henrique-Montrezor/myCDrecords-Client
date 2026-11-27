@@ -122,9 +122,10 @@ function AlbumResults({ query, embedded }: { query: string; embedded: boolean })
       if (currentQuery.current !== query) return
       const known = new Set(results.albums.map((album) => album.id))
       const fresh = next.filter((album) => !known.has(album.id))
-      setResults((current) => ({ ...current, albums: [...current.albums, ...fresh] }))
+      const separatePage = results.albums.some((album) => album.source === 'spotify') || next.some((album) => album.source === 'spotify')
+      setResults((current) => ({ ...current, albums: separatePage ? next : [...current.albums, ...fresh] }))
       setNextOffset(nextOffset + ALBUM_SEARCH_PAGE_SIZE)
-      setHasMore(next.length >= ALBUM_SEARCH_PAGE_SIZE && fresh.length > 0)
+      setHasMore(next.length >= ALBUM_SEARCH_PAGE_SIZE && (separatePage || fresh.length > 0))
     } catch {
       setMoreError(true)
     } finally {
@@ -135,12 +136,14 @@ function AlbumResults({ query, embedded }: { query: string; embedded: boolean })
   const { status, albums } = results
   const heading = status === 'loading' ? 'Buscando álbuns...' : `${albums.length} ${albums.length === 1 ? 'álbum' : 'álbuns'} para “${query}”`
   const Heading = embedded ? 'h2' : 'h1'
+  const spotifyResults = albums.some((album) => album.source === 'spotify')
 
   return <div aria-busy={status === 'loading'}>
     <div className="section-heading"><div>{!embedded && <p className="eyebrow">RESULTADOS</p>}<Heading className="page-title" aria-live="polite">{heading}</Heading></div></div>
+    {spotifyResults && <p className="provider-search-note">Catálogo Spotify · até {ALBUM_SEARCH_PAGE_SIZE} álbuns por página. <a href={`https://open.spotify.com/search/${encodeURIComponent(query)}`} target="_blank" rel="noopener noreferrer">Continuar busca no Spotify<span className="sr-only"> (nova aba)</span></a></p>}
     <AlbumGrid status={status} albums={albums} onRetry={() => setAttempt((value) => value + 1)} />
     {status === 'ready' && moreError && <p className="form-error" role="alert">Não foi possível carregar mais álbuns. Tente novamente.</p>}
-    {status === 'ready' && hasMore && <button type="button" className="secondary-button review-more" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? 'Carregando...' : 'Ver mais álbuns'}</button>}
+    {status === 'ready' && hasMore && <button type="button" className="secondary-button review-more" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? 'Carregando...' : spotifyResults ? 'Próximos álbuns' : 'Ver mais álbuns'}</button>}
   </div>
 }
 

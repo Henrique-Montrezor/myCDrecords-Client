@@ -16,8 +16,8 @@ const selection: DiscoverySelectionData = {
   sectionId: 'editorial', kind: 'editorial', title: 'Escolhas da curadoria', source: 'mycdrecords', status: 'ready',
   revision: 1, curator: 'editora', updatedAt: '2026-10-29T12:00:00Z',
   items: [
-    { album: { id: 'mb1', title: 'Disco escolhido', artist: 'Banda escolhida', year: '2025', cover: '', link: '/albums/mb1' }, note: 'Uma escolha com motivo e autoria.' },
-    { album: { id: 'mb2', title: 'Outra escuta', artist: 'Outra banda', year: '2024', cover: '', link: '/albums/mb2' }, note: 'Um contraponto para a seleção.' },
+    { album: { id: 'mb1', title: 'Disco escolhido', artist: 'Banda escolhida', year: '2025', cover: '', link: '/albums/mb1', source: 'musicbrainz', externalUrl: null }, note: 'Uma escolha com motivo e autoria.' },
+    { album: { id: 'mb2', title: 'Outra escuta', artist: 'Outra banda', year: '2024', cover: '', link: '/albums/mb2', source: 'musicbrainz', externalUrl: null }, note: 'Um contraponto para a seleção.' },
   ],
 }
 

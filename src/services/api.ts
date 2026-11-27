@@ -3,6 +3,7 @@ import type { ApiDiscoverySelection, DiscoveryFilters, DiscoveryPage, DiscoveryR
 import type { ListDiscoveryFilters, ListDiscoveryPage, ListImageKind } from '../types/api'
 import type { PublicReviewNoticeAcknowledgement, RecommendationLabSnapshot } from '../types/api'
 import type { RecommendationPilotNotice, RecommendationPilotParticipation } from '../types/api'
+import type { AlbumSource, StoredAlbumProvenance } from '../types/api'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3004/api'
 let accessToken: string | null = null
@@ -125,14 +126,40 @@ export function resendEmailVerification() {
   return request<{ message: string }>('/auth/email/resend-verification', { method: 'POST' })
 }
 
-function normalizeAlbum(album: ApiAlbum, index: number): Album {
+function externalAlbumUrl(source: AlbumSource, id: string | number, supplied?: string | null): string {
+  if (source !== 'spotify' && source !== 'musicbrainz') {
+    throw new ApiError(502, { code: 'INVALID_ALBUM_PROVENANCE', message: 'A origem do álbum recebido não foi confirmada.' })
+  }
+  const canonical = source === 'spotify'
+    ? `https://open.spotify.com/album/${encodeURIComponent(id)}`
+    : `https://musicbrainz.org/release-group/${encodeURIComponent(id)}`
+  const allowed = source === 'spotify' ? [canonical] : [canonical, `https://musicbrainz.org/release/${encodeURIComponent(id)}`]
+  if ((source === 'spotify' && !/^[A-Za-z0-9]{22}$/.test(String(id))) || (supplied && !allowed.includes(supplied.split(/[?#]/)[0].replace(/\/$/, '')))) {
+    throw new ApiError(502, { code: 'INVALID_ALBUM_PROVENANCE', message: 'A origem ou o link do álbum recebido é inválido.' })
+  }
+  return supplied || canonical
+}
+
+function normalizeStoredAlbum<T extends StoredAlbumProvenance & { album_id: string | number }>(item: T): T {
+  if (item.album_source !== 'spotify' && item.album_source !== 'musicbrainz') {
+    return { ...item, album_source: null, album_external_url: null, album_title: null, album_artist: null, album_image: null }
+  }
+  return { ...item, album_external_url: externalAlbumUrl(item.album_source, item.album_id, item.album_external_url) }
+}
+
+function normalizeAlbum(album: ApiAlbum, source: AlbumSource): Album {
+  if (!album.id || (album.source && album.source !== source)) {
+    throw new ApiError(502, { code: 'INVALID_ALBUM_PROVENANCE', message: 'O catálogo retornou um álbum sem identificação de origem válida.' })
+  }
   const artist = album.artistCredit?.[0]?.name ?? album.artists?.[0]?.name ?? 'Artista desconhecido'
   const releaseDate = album.releaseDate ?? album.release_date ?? ''
   const imageUrl = album.imageUrl ?? album.images?.[0]?.url ?? ''
-  const id = album.id ?? `api-album-${index}`
+  const id = album.id
 
   return {
     id,
+    source,
+    externalUrl: externalAlbumUrl(source, id, album.externalUrl),
     title: album.title ?? album.name ?? 'Álbum sem título',
     artist,
     year: releaseDate.slice(0, 4) || '—',
@@ -144,8 +171,9 @@ function normalizeAlbum(album: ApiAlbum, index: number): Album {
 function normalizeAlbumResponse(response: AlbumSearchResponse): Album[] {
   const spotify = response.spotify ?? []
   const musicbrainz = response.musicbrainz ?? []
-  const source = spotify.length > 0 ? spotify : musicbrainz
-  return source.map(normalizeAlbum)
+  return spotify.length > 0
+    ? spotify.map((album) => normalizeAlbum(album, 'spotify'))
+    : musicbrainz.map((album) => normalizeAlbum(album, 'musicbrainz'))
 }
 
 export async function getTrendingAlbums(signal?: AbortSignal): Promise<Album[]> {
@@ -157,14 +185,14 @@ export const ALBUM_SEARCH_PAGE_SIZE = 12
 
 export async function getDiscoverySelection(signal?: AbortSignal): Promise<DiscoverySelectionData> {
   const { items, ...metadata } = await request<ApiDiscoverySelection>('/albums/discover/selection', { signal })
-  return { ...metadata, items: items.map((item, index) => ({ album: normalizeAlbum(item.album, index), note: item.note })) }
+  return { ...metadata, items: items.map((item) => ({ album: normalizeAlbum(item.album, 'musicbrainz'), note: item.note })) }
 }
 
 export async function discoverAlbums(filters: DiscoveryFilters, signal?: AbortSignal): Promise<DiscoveryPage> {
   const params = new URLSearchParams({ year: filters.year, type: filters.type, offset: filters.offset })
   if (filters.genre) params.set('genre', filters.genre)
   const { items, ...metadata } = await request<DiscoveryResponse>(`/albums/discover?${params}`, { signal })
-  return { ...metadata, albums: items.map(normalizeAlbum) }
+  return { ...metadata, albums: items.map((album) => normalizeAlbum(album, 'musicbrainz')) }
 }
 
 export async function searchAlbums(query: string, signal?: AbortSignal, offset = 0): Promise<Album[]> {
@@ -233,19 +261,18 @@ export async function getArtist(mbid: string, signal?: AbortSignal): Promise<Art
 
 export function normalizeTrack(item: ApiTrackResult, index: number): TrackResult {
   const recording = item.musicbrainz
-  const spotify = item.spotify
   const releases = recording?.releases ?? []
   // Prefer a release that belongs to an album so the link lands on the main record.
   const release = releases.find((entry) => entry['release-group']?.['primary-type']?.toLowerCase() === 'album') ?? releases[0]
-  const artist = recording?.['artist-credit']?.[0]?.name ?? recording?.['artist-credit']?.[0]?.artist?.name ?? spotify?.artists?.[0] ?? 'Artista desconhecido'
+  const artist = recording?.['artist-credit']?.[0]?.name ?? recording?.['artist-credit']?.[0]?.artist?.name ?? 'Artista desconhecido'
   return {
-    id: recording?.id ?? spotify?.id ?? `track-${index}`,
-    title: recording?.title ?? spotify?.name ?? 'Faixa sem título',
+    id: recording?.id ?? `track-${index}`,
+    title: recording?.title ?? 'Faixa sem título',
     artist,
     durationMs: typeof recording?.length === 'number' ? recording.length : null,
-    albumTitle: release?.title ?? spotify?.album ?? null,
+    albumTitle: release?.title ?? null,
     albumId: release?.['release-group']?.id ?? null,
-    imageUrl: spotify?.image ?? null,
+    imageUrl: null,
   }
 }
 
@@ -255,24 +282,26 @@ export async function searchTracks(query: string, signal?: AbortSignal): Promise
   return (Array.isArray(response) ? response : []).map(normalizeTrack)
 }
 
-export function getAlbumById(id: string, signal?: AbortSignal) {
-  return request<AlbumDetails>(`/albums/${encodeURIComponent(id)}`, { signal })
+export async function getAlbumById(id: string, signal?: AbortSignal) {
+  const album = await request<AlbumDetails>(`/albums/${encodeURIComponent(id)}`, { signal })
+  return { ...album, externalUrl: externalAlbumUrl(album.source, album.id, album.externalUrl) }
 }
 
 export function getAlbumRatingSummary(albumId: string, signal?: AbortSignal) {
   return request<RatingSummary>(`/reviews/albums/${encodeURIComponent(albumId)}/summary`, { signal })
 }
 
-export function getAlbumReviews(albumId: string, page = 1, signal?: AbortSignal) {
-  return request<ApiReview[]>(`/reviews/albums/${encodeURIComponent(albumId)}/reviews?page=${page}`, { signal })
+export async function getAlbumReviews(albumId: string, page = 1, signal?: AbortSignal) {
+  return (await request<ApiReview[]>(`/reviews/albums/${encodeURIComponent(albumId)}/reviews?page=${page}`, { signal })).map(normalizeStoredAlbum)
 }
 
-export function getMyAlbumReview(albumId: string, signal?: AbortSignal) {
-  return request<ApiReview | null>(`/reviews/albums/${encodeURIComponent(albumId)}/mine`, { signal })
+export async function getMyAlbumReview(albumId: string, signal?: AbortSignal) {
+  const review = await request<ApiReview | null>(`/reviews/albums/${encodeURIComponent(albumId)}/mine`, { signal })
+  return review ? normalizeStoredAlbum(review) : null
 }
 
-export function getUserReviews(userId: number, page = 1, signal?: AbortSignal) {
-  return request<ApiReview[]>(`/reviews/users/${userId}/reviews?page=${page}`, { signal })
+export async function getUserReviews(userId: number, page = 1, signal?: AbortSignal) {
+  return (await request<ApiReview[]>(`/reviews/users/${userId}/reviews?page=${page}`, { signal })).map(normalizeStoredAlbum)
 }
 
 export type VoteResult = { score: number; upvotes: number; downvotes: number; userVote: 1 | -1 | null }
@@ -303,18 +332,18 @@ export function removeProfileImage(kind: ProfileImageKind) {
   return request<void>(`/profile/${kind}`, { method: 'DELETE' })
 }
 
-export function getFavorites(userId: number, signal?: AbortSignal) {
-  return request<ApiFavorite[]>(`/profile/users/${userId}/favorites`, { signal })
+export async function getFavorites(userId: number, signal?: AbortSignal) {
+  return (await request<ApiFavorite[]>(`/profile/users/${userId}/favorites`, { signal })).map(normalizeStoredAlbum)
 }
 
-export type FavoriteInput = { albumId: string; albumTitle: string; albumImage?: string; albumArtist: string }
+export type FavoriteInput = StoredAlbumProvenance & { albumId: string; albumTitle: string; albumImage?: string; albumArtist: string }
 
-export function saveFavorites(albums: FavoriteInput[]) {
-  return request<ApiFavorite[]>('/profile/favorites', { method: 'PUT', body: JSON.stringify({ albums }) })
+export async function saveFavorites(albums: FavoriteInput[]) {
+  return (await request<ApiFavorite[]>('/profile/favorites', { method: 'PUT', body: JSON.stringify({ albums }) })).map(normalizeStoredAlbum)
 }
 
-export function getUserActivity(userId: number, page = 1, signal?: AbortSignal) {
-  return request<ApiActivity[]>(`/profile/users/${userId}/activity?page=${page}`, { signal })
+export async function getUserActivity(userId: number, page = 1, signal?: AbortSignal) {
+  return (await request<ApiActivity[]>(`/profile/users/${userId}/activity?page=${page}`, { signal })).map(normalizeStoredAlbum)
 }
 
 export function searchUsers(term: string, signal?: AbortSignal) {
@@ -339,8 +368,10 @@ export async function getFollowing(userId: number, signal?: AbortSignal) {
   return response.following
 }
 
-export function getFeed(page = 1, scope: FeedScope = 'following', signal?: AbortSignal) {
-  return request<ApiFeedItem[]>(`/social/feed?page=${page}&scope=${scope}`, { signal })
+export async function getFeed(page = 1, scope: FeedScope = 'following', signal?: AbortSignal): Promise<ApiFeedItem[]> {
+  const items = await request<ApiFeedItem[]>(`/social/feed?page=${page}&scope=${scope}`, { signal })
+  return items.map((item) => item.type === 'review' ? normalizeStoredAlbum(item)
+    : item.type === 'list' ? { ...item, album_image: null } : item)
 }
 
 export type ReviewInput = { rating: number; text: string }
@@ -351,7 +382,9 @@ export function postReview(album: AlbumDetails, input: ReviewInput) {
     albumTitle: album.title,
     albumImage: album.coverUrl ?? '',
     albumArtist: album.artists.map((artist) => artist.name).join(', '),
-    genre: album.genres[0] ?? '',
+    album_source: album.source,
+    album_external_url: album.externalUrl,
+    genre: album.source === 'musicbrainz' ? album.genres[0] ?? '' : '',
     ...input,
   }))
 }
@@ -409,6 +442,8 @@ function normalizeReason(value: unknown): RecommendationReason | null {
 export function normalizeRecommendation(item: ApiRecommendation): RecommendedAlbum {
   return {
     id: item.album_id,
+    source: 'musicbrainz',
+    externalUrl: externalAlbumUrl('musicbrainz', item.album_id),
     title: item.album_title || 'Álbum sem título',
     artist: item.album_artist || 'Artista desconhecido',
     year: item.release_date?.slice(0, 4) ?? '',
@@ -465,15 +500,16 @@ export async function getDismissedRecommendations(signal?: AbortSignal, limit = 
 
 export type ListInput = { title: string; description: string; isPublic: boolean }
 
-function listCoverImage(albumId: string, image: string | null): string | null {
+function listCoverImage(albumId: string, image: string | null, source?: AlbumSource | null): string | null {
   // Legacy items have no source field; unknown/Spotify artwork is not reused here.
   const musicBrainzId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(albumId)
-  return musicBrainzId && image && /^https:\/\/(?:coverartarchive\.org|(?:[^/.]+\.)?archive\.org)\//i.test(image) ? image : null
+  return source === 'musicbrainz' && musicBrainzId && image && /^https:\/\/(?:coverartarchive\.org|(?:[^/.]+\.)?archive\.org)\//i.test(image) ? image : null
 }
 
 function normalizeList<T extends ApiList>(list: T): T {
   return { ...list, is_public: Boolean(list.is_public), is_saved: Boolean(list.is_saved),
-    has_thumbnail: Boolean(list.has_thumbnail), has_banner: Boolean(list.has_banner) }
+    has_thumbnail: Boolean(list.has_thumbnail), has_banner: Boolean(list.has_banner),
+    previews: list.previews?.map((preview) => ({ ...preview, album_image: listCoverImage(preview.album_id, preview.album_image, preview.album_source) })) }
 }
 
 export async function exploreLists(filters: ListDiscoveryFilters, signal?: AbortSignal): Promise<ListDiscoveryPage> {
@@ -481,7 +517,6 @@ export async function exploreLists(filters: ListDiscoveryFilters, signal?: Abort
   const result = await request<ListDiscoveryPage>(`/lists/explore?${params}`, { signal })
   return { ...result, items: result.items.map((list) => ({
     ...normalizeList(list), item_count: Number(list.item_count), save_count: Number(list.save_count),
-    previews: list.previews?.map((preview) => ({ ...preview, album_image: listCoverImage(preview.album_id, preview.album_image) })),
   })) }
 }
 
@@ -517,7 +552,7 @@ export async function getUserLists(userId: number, signal?: AbortSignal) {
 export async function getList(listId: number, signal?: AbortSignal, page = 1): Promise<ApiListDetails> {
   const list = await request<ApiListDetails>(`/lists/${listId}?page=${page}`, { signal })
   return { ...normalizeList(list), item_count: Number(list.item_count),
-    items: list.items.map((item) => ({ ...item, album_image: listCoverImage(item.album_id, item.album_image) })) }
+    items: list.items.map(normalizeStoredAlbum) }
 }
 
 export function createList(input: ListInput) {
@@ -538,6 +573,8 @@ export function addAlbumToList(listId: number, album: AlbumDetails) {
     albumTitle: album.title,
     albumImage: album.coverUrl ?? undefined,
     albumArtist: album.artists.map((artist) => artist.name).join(', '),
+    album_source: album.source,
+    album_external_url: album.externalUrl,
   }))
 }
 

@@ -6,6 +6,7 @@ import ErrorBox from '../components/ErrorBox'
 import FavoriteAlbums from '../components/FavoriteAlbums'
 import ListCard from '../components/ListCard'
 import ProfileActivity from '../components/ProfileActivity'
+import AlbumAttribution from '../components/AlbumAttribution'
 import { useSession } from '../contexts/SessionContext'
 import { useResource } from '../hooks/useResource'
 import { formatRelativeTime } from '../lib/format'
@@ -72,7 +73,7 @@ function UserReviews({ userId }: { userId: number }) {
   if (reviews.length === 0) return <div className="empty-state">Nenhuma review publicada ainda.</div>
 
   return <>
-    <ul className="profile-reviews">{reviews.map((review) => <li key={review.id}>
+    <ul className="profile-reviews">{reviews.map((review) => <li key={review.id} data-album-source={review.album_source ?? 'unknown'}>
       <Link className="profile-review-cover" to={`/albums/${encodeURIComponent(String(review.album_id))}`} aria-label={`Abrir ${review.album_title ?? 'álbum'}`}>
         {review.album_image ? <img src={review.album_image} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true }} /> : <span />}
       </Link>
@@ -80,6 +81,7 @@ function UserReviews({ userId }: { userId: number }) {
         <h3><Link to={`/albums/${encodeURIComponent(String(review.album_id))}`}>{review.album_title ?? 'Álbum'}</Link></h3>
         <p className="profile-review-meta">{review.album_artist} <span className="review-stars" role="img" aria-label={`Nota ${review.rating} de 5`}>{[1, 2, 3, 4, 5].map((value) => <Star key={value} size={11} fill={value <= review.rating ? 'currentColor' : 'none'} />)}</span></p>
         {review.text && <p className="profile-review-text">{review.text}</p>}
+        <AlbumAttribution source={review.album_source} externalUrl={review.album_external_url} />
         <time className="time" dateTime={review.created_at}>{formatRelativeTime(review.created_at)}</time>
       </div>
     </li>)}</ul>

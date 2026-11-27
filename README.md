@@ -9,6 +9,27 @@ npm run dev
 
 Abrir `http://localhost:5173`, com a API em `localhost:3004`. Usar `localhost`, não `127.0.0.1`, para preservar o cookie de sessão. O endereço da API pode ser configurado por `VITE_API_URL`.
 
+## Deploy EC2
+
+O [Dockerfile](Dockerfile) compila com Node 24 e `VITE_API_URL=/api`, sem ler
+o `.env` local, e serve apenas o build estático por Caddy. A API fica no mesmo
+hostname HTTPS, preservando o cookie de sessão `SameSite=strict`; rotas internas
+têm fallback de SPA e assets ausentes continuam retornando 404. Seguir o
+[procedimento do piloto](../myCDrecords-API/README.md#piloto-aws-ec2-client-api-e-inferência-ml).
+O pacote Python/laboratório não é publicado. As credenciais Spotify nunca
+fazem parte do build; a liberação do catálogo exige a conferência das telas.
+
+### Catálogo e proveniência
+
+- Atualizar API e client juntos: a API aplica a migração aditiva `011-album-provenance` na inicialização; fazer backup atualizado do banco antes do deploy, sem remover volumes.
+- Busca preserva `source`/`externalUrl`. Reviews, favoritos e itens de lista usam `album_source`/`album_external_url`. Essas informações acompanham as ações sem habilitar OAuth ou histórico.
+- Registros legados sem origem confirmada mantêm IDs, ações e textos próprios. Seus metadados/capas ficam ocultos com “Fonte não confirmada”; não se deduz origem pelo formato do ID.
+- A atribuição usa o [asset oficial completo](https://developer-assets.spotifycdn.com/images/guidelines/design/full-logo-framed.svg), sem redesenho, em placa clara fora da capa. A imagem depende desse CDN; falha é indicada explicitamente. Links externos são separados dos links internos e dos botões.
+- Capas Spotify usam `contain`, sem recorte, efeitos, animação, vinil ou mosaicos. Os nomes completos permanecem acessíveis em telas pequenas.
+- Resultados Spotify são substituídos por páginas de 12, com continuidade para o Spotify, sem acumular mais de 20 no conjunto. MusicBrainz conserva o carregamento incremental.
+- Busca de faixas permanece independente, sem enriquecimento aproximado Spotify. Prévia de mosaico exige origem MusicBrainz confirmada e URL permitida; atividades de listas não reutilizam capa de origem não identificada.
+- Recomendações e ML continuam independentes de Spotify; credenciais permanecem exclusivamente na API. As mudanças não representam aprovação do provedor nem substituem o [checklist de conformidade](../SPOTIFY-COMPLIANCE.md).
+
 ## Recomendações no feed
 
 - O modo padrão continua no motor original. **Usar ML experimental no meu feed** seleciona `artist-bpr-fictional-v1`, treinado somente com perfis fictícios, mas aplicado privadamente às suas próprias notas, favoritos e artistas escolhidos.
@@ -36,14 +57,14 @@ npm test
 npm run build
 ```
 
-O ajuste de seção/configurações foi validado com 138 testes em 28 arquivos,
-axe-core, lint, tipos e build. A suíte passou com `npm test -- --maxWorkers=2`;
-a execução com 28 workers teve um timeout no teste legado de Listas, sem
-alteração de código ou de timeout para contorná-lo. As respostas são sintéticas;
-os testes não inscrevem contas reais nem ligam coleta.
+O ajuste de proveniência foi validado com 150 testes em 30 arquivos,
+axe-core, lint, tipos e build. A suíte passou com `npm test -- --maxWorkers=2`.
+As respostas são sintéticas; os testes não inscrevem contas reais nem ligam
+coleta. Os avisos de Canvas do jsdom não interrompem a suíte e não comprovam
+contraste visual.
 
 A conferência visual deste ajuste em 375px/1280px continua pendente:
-o navegador integrado falhou por timeout CDP e Edge/Chrome isolados não
-iniciaram/responderam à automação. Testes DOM não comprovam layout real.
-O preview temporário foi encerrado, preservando o servidor de desenvolvimento
-existente; nenhum perfil real foi consultado nessa tentativa.
+o navegador integrado falhou por timeout CDP em duas tentativas e o runner
+Playwright local não estava instalado. Não foram adicionadas dependências.
+Testes DOM não comprovam layout real. O servidor temporário foi encerrado;
+nenhum perfil real ou conteúdo Spotify foi consultado nessa tentativa.

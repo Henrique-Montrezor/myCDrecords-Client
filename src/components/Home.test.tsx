@@ -86,7 +86,7 @@ describe('HomeFeed', () => {
   })
 })
 
-const album: RecommendedAlbum = { id: 'x1', title: 'Kind of Blue', artist: 'Miles Davis', year: '', cover: '', link: '/albums/x1', reasons: [{ type: 'tags', tags: ['jazz'] }] }
+const album: RecommendedAlbum = { id: 'x1', title: 'Kind of Blue', artist: 'Miles Davis', year: '', cover: '', link: '/albums/x1', source: 'musicbrainz', externalUrl: null, reasons: [{ type: 'tags', tags: ['jazz'] }] }
 const recs = (kind: RecommendationKind, albums: RecommendedAlbum[], reviews: number) =>
   ({ kind, albums, profile: { reviews, favorites: 0 }, evidence: { signals: kind === 'personalizada' ? 3 : 0, required: 3 }, total: albums.length, nextOffset: null })
 

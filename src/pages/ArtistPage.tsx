@@ -21,7 +21,7 @@ function Discography({ artist }: { artist: ArtistDetails }) {
     if (releases.length === 0) return null
     return <section className="section" key={type} aria-labelledby={`releases-${type}`}>
       <div className="section-heading"><div><p className="eyebrow">DISCOGRAFIA</p><h2 id={`releases-${type}`}>{label} <span className="count-badge">{releases.length}</span></h2></div></div>
-      <div className="album-grid">{releases.map((release) => <AlbumCard key={release.id} album={{ id: release.id, title: release.title, artist: artist.name, year: release.year ?? '—', cover: release.coverUrl, link: `/albums/${encodeURIComponent(release.id)}` }} />)}</div>
+      <div className="album-grid">{releases.map((release) => <AlbumCard key={release.id} album={{ id: release.id, title: release.title, artist: artist.name, year: release.year ?? '—', cover: release.coverUrl, link: `/albums/${encodeURIComponent(release.id)}`, source: 'musicbrainz', externalUrl: `https://musicbrainz.org/release-group/${encodeURIComponent(release.id)}` }} />)}</div>
     </section>
   })}</>
 }

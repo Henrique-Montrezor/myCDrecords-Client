@@ -665,6 +665,34 @@ h1 em { color: var(--green); font-style: normal; }
 @media (max-width: 700px) { .auth-page { display: block; min-height: 100vh; overflow: auto; } .auth-intro { min-height: 390px; padding: 28px 24px 45px; } .auth-brand { padding-bottom: 42px; } .auth-intro h1 { font-size: 53px; } .auth-description { max-width: 310px; } .auth-note { margin-top: 32px; } .auth-panel { width: calc(100% - 28px); margin: -8px auto 28px; padding: 27px 22px; } .auth-heading { margin-top: 34px; } }
 @media (max-width: 700px) { .album-page-topbar { padding: 21px 18px; } .album-detail { padding: 30px 18px 55px; } .album-hero { grid-template-columns: 1fr; gap: 31px; } .album-cover-stage { width: min(100%, 330px); margin: 0 auto; } .album-detail-copy h1 { font-size: 43px; } .album-content-grid { grid-template-columns: 1fr; gap: 43px; margin-top: 58px; } }
 @media (max-width: 700px) { .profile-hero-grooves { right: -330px; opacity: .35; } .profile-backdrop { height: 440px; } .profile-backdrop::before { background: radial-gradient(ellipse at 50% 100%, var(--bg) 0, transparent 70%), linear-gradient(0deg, rgba(16,22,21,.7) 0%, rgba(16,22,21,.15) 100%); } .favorite-caption { display: none; } }
+.album-card-entry { min-width: 0; }
+.album-grid--stale:has([data-album-source="spotify"]) { opacity: 1; }
+.provider-search-note { margin-bottom: 20px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.provider-search-note a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green-light); text-decoration: underline; text-underline-offset: 3px; }
+.album-provenance { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.album-attribution { display: inline-flex; align-items: center; justify-content: center; width: 160px; min-height: 44px; margin-top: 10px; background: white; }
+.album-attribution img { display: block; width: 160px; height: auto; }
+.album-attribution span[role="alert"] { padding: 8px; color: var(--bg); font-size: 12px; line-height: 1.5; white-space: normal; }
+.album-attribution:focus-visible { outline: 2px solid var(--green-light); outline-offset: 4px; }
+.album-grid:has([data-album-source="spotify"]), .favorites-grid:has([data-album-source="spotify"]) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
+.album-row:has([data-album-source="spotify"]) { grid-template-columns: repeat(4, minmax(160px, 1fr)); overflow-x: auto; }
+[data-album-source="spotify"], [data-album-source="spotify"] * { animation: none; }
+[data-album-source="spotify"] .album-art, [data-album-source="spotify"] .album-detail-cover, [data-album-source="spotify"] .favorite-cover img, [data-album-source="spotify"] .favorite-thumb img, [data-album-source="spotify"] .feed-cover img, [data-album-source="spotify"] .profile-review-cover img { object-fit: contain; border-radius: 4px; transform: none; filter: none; transition: none; }
+[data-album-source="spotify"] .album-card:hover .album-art { transform: none; filter: none; }
+[data-album-source="spotify"] .album-cover-wrap, [data-album-source="spotify"] .favorite-cover, [data-album-source="spotify"] .favorite-thumb, [data-album-source="spotify"] .profile-review-cover { border-radius: 4px; }
+[data-album-source="spotify"] .favorite:hover .favorite-cover { transform: none; transition: none; }
+[data-album-source="spotify"] .album-cover-stage { padding-right: 0; }
+[data-album-source="spotify"] .feed-cover::before { display: none; }
+@media (min-width: 701px) {
+  [data-album-source="spotify"] .album-art, [data-album-source="spotify"] .album-detail-cover, [data-album-source="spotify"] .favorite-cover img, [data-album-source="spotify"] .favorite-thumb img, [data-album-source="spotify"] .feed-cover img, [data-album-source="spotify"] .profile-review-cover img,
+  [data-album-source="spotify"] .album-cover-wrap, [data-album-source="spotify"] .favorite-cover, [data-album-source="spotify"] .favorite-thumb, [data-album-source="spotify"] .profile-review-cover { border-radius: 8px; }
+}
+[data-album-source="spotify"] .album-info h3, [data-album-source="spotify"] .album-info p, [data-album-source="spotify"] .favorite-caption strong, [data-album-source="spotify"] .favorite-caption span, .favorites-picked [data-album-source="spotify"] strong, .favorites-picked [data-album-source="spotify"] span, .favorites-results [data-album-source="spotify"] strong, .favorites-results [data-album-source="spotify"] span { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+[data-album-source="spotify"] .favorite-caption { display: grid; }
+.favorites-picked [data-album-source="spotify"], .favorites-results [data-album-source="spotify"] { flex-wrap: wrap; }
+.favorites-picked .album-attribution, .favorites-results .album-attribution { margin-right: auto; }
+.favorites-picked .album-provenance, .favorites-results .album-provenance { flex-basis: 100%; }
+.list-items--organizing .album-attribution, .list-items--organizing .album-provenance { grid-column: 2 / -1; }
 .rec-info .rec-why { color: var(--green-light); }
 .recs-page { max-width: 880px; }
 .recs-page > .share-status:empty { min-height: 0; margin: 0; }
